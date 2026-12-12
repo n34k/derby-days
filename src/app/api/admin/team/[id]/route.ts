@@ -96,7 +96,6 @@ export async function PATCH(req: NextRequest) {
                 name: data.name,
                 points: data.points,
                 tshirtsSold: data.tshirtsSold,
-                moneyRaised: data.moneyRaised,
                 derbyDarlingName: data.derbyDarlingName,
                 derbyDarlingImageUrl: data.derbyDarlingImageUrl,
                 derbyDarlingPublicId: data.derbyDarlingPublicId,

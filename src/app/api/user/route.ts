@@ -11,7 +11,9 @@ cloudinary.config({
 });
 
 export async function GET() {
+    // used for the "referred by" picker at checkout; inactive users can't receive credit
     const users = await prisma.user.findMany({
+        where: { active: true },
         select: { id: true, name: true, teamId: true },
         orderBy: { name: "asc" },
     });

@@ -19,8 +19,9 @@ const AdminPage = async () => {
     const year = getYear();
     const derby = await prisma.derbyStats.findUnique({ where: { id: year } });
     const usersButAdmin = await prisma.user.findMany({
-        select: { id: true, name: true },
-        where: { globalRole: { not: "ADMIN" } },
+        select: { id: true, name: true, email: true, globalRole: true },
+        where: { globalRole: { not: "ADMIN" }, active: true },
+        orderBy: { name: "asc" },
     });
 
     return (

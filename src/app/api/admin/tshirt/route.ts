@@ -3,7 +3,7 @@ import { prisma } from "../../../../../prisma";
 import { isAdmin } from "@/lib/isAdmin";
 
 export async function GET() {
-    if (!isAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     try {
         const tshirts = await prisma.tshirt.findMany({
@@ -18,7 +18,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-    if (!isAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     try {
         const body = await request.json();

@@ -5,19 +5,21 @@ import InfoBox from "./InfoBox";
 import { InfoBoxText } from "@/models/defaultValues";
 import { prisma } from "../../prisma";
 import { GlobalRole } from "@/generated/prisma";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 interface UserStatsProps {
     user: User;
 }
 
 const UserStats = async ({ user }: UserStatsProps) => {
     const userTeam = user.teamId ? greekLetters(user.teamId) : "Coming Soon";
+    const year = await getCurrentDerbyYear();
     const adSales = await prisma.adPurchase.findMany({
-        where: { userId: user.id },
+        where: { userId: user.id, year },
         select: { amount: true, name: true, createdAt: true },
     });
 
     const donations = await prisma.donation.findMany({
-        where: { userId: user.id },
+        where: { userId: user.id, year },
         select: { amount: true, name: true, createdAt: true },
     });
 
@@ -48,9 +50,10 @@ const UserStats = async ({ user }: UserStatsProps) => {
         textColor: "text-base-content",
     };
 
+    const moneyRaised = [...adSales, ...donations].reduce((sum, t) => sum + t.amount, 0);
     const moneyRaisedInfo: InfoBoxText = {
-        text: `$${user.moneyRaised}`,
-        textColor: user.moneyRaised === 0 ? "text-error" : "text-success",
+        text: `$${moneyRaised}`,
+        textColor: moneyRaised === 0 ? "text-error" : "text-success",
     };
 
     return (

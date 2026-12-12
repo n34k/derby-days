@@ -12,7 +12,7 @@ const DraftPage = async () => {
     const year = getYear();
 
     const [teams, draft] = await Promise.all([
-        prisma.team.findMany(),
+        prisma.team.findMany({ where: { year } }),
         prisma.draft.findUnique({ where: { id: year } }),
     ]);
 

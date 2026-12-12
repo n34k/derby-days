@@ -15,7 +15,7 @@ import AddDonationModal from "../modals/AddDonationModal";
 
 type DonationTableProps = {
     donations: Donation[];
-    users: Pick<User, "id" | "name" | "email">[];
+    users: Pick<User, "id" | "name" | "email" | "active">[];
     teams: Pick<Team, "id" | "name">[];
 };
 
@@ -123,7 +123,7 @@ export default function DonationTable({
                 isOpen={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
                 teams={teams}
-                users={users}
+                users={users.filter((u) => u.active)}
             />
 
             {/* Header / Controls */}

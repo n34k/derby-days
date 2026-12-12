@@ -29,7 +29,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 where: { email },
             });
 
-            if (existing) return true;
+            if (existing) {
+                if (!existing.active) {
+                    console.log("Inactive account, blocked sign in for: ", email);
+                    return false;
+                }
+                return true;
+            }
 
             const draft = await prisma.draft.findUnique({
                 where: { id: getYear() },

@@ -19,7 +19,7 @@ const AdminDraftControl = async () => {
         where: { id: year },
     });
 
-    const teams = await prisma.team.findMany();
+    const teams = await prisma.team.findMany({ where: { year } });
 
     let allTeamsHaveHeadCoachAndDd = true;
 

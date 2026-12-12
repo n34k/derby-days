@@ -5,7 +5,7 @@ import { prisma } from "../../../../../prisma";
 export async function GET() {
     try {
         const brothers = await prisma.user.findMany({
-            where: { globalRole: "BROTHER" },
+            where: { globalRole: "BROTHER", active: true },
             select: { id: true, name: true },
             orderBy: { name: "asc" },
         });

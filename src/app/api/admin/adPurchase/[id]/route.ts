@@ -11,7 +11,7 @@ cloudinary.config({
 });
 
 export async function PATCH(req: NextRequest) {
-    if (!isAdmin())
+    if (!(await isAdmin()))
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     let body;

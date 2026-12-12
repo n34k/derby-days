@@ -35,10 +35,10 @@ export async function POST(req: NextRequest) {
     }
 
     const brotherCount = await prisma.user.count({
-        where: { globalRole: "BROTHER" },
+        where: { globalRole: "BROTHER", active: true },
     });
 
-    const teams = await prisma.team.findMany();
+    const teams = await prisma.team.findMany({ where: { year: String(year) } });
     const teamCount = teams.length;
     const roundCount = Math.max(1, Math.ceil(brotherCount / teamCount));
     const teamIds = teams.map((t) => t.id);

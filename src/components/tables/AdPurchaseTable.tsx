@@ -52,7 +52,7 @@ const AdPurchaseTable: React.FC<Props> = ({ ads, users, teams }) => {
                 isOpen={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
                 teams={teams}
-                users={users}
+                users={users.filter((u) => u.active)}
             />
 
             {/* Header + Chevron Toggle */}

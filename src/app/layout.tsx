@@ -9,6 +9,7 @@ import "yet-another-react-lightbox/styles.css";
 import { prisma } from "../../prisma";
 import { DraftStatus } from "@/generated/prisma";
 import getYear from "@/lib/getYear";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 //
 const poppins = Poppins({
     subsets: ["latin"],
@@ -28,13 +29,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         userData = await getUserSessionData();
     }
 
-    const teams = await prisma.team.findFirst();
+    const currentYear = await getCurrentDerbyYear();
+    const teams = await prisma.team.findFirst({ where: { year: currentYear } });
 
     const draft = await prisma.draft.findUnique({
         where: { id: getYear() },
     });
 
-    const schedule = await prisma.scheduleEntry.findFirst();
+    const schedule = await prisma.scheduleEntry.findFirst({ where: { year: currentYear } });
 
     const scheduleMade = schedule ? true : false;
 

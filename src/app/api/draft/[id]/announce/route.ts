@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, { params }: { params: idP }) {
 
             // Completion check
             const remaining = await tx.user.count({
-                where: { globalRole: "BROTHER", teamId: null },
+                where: { globalRole: "BROTHER", teamId: null, active: true },
             });
 
             let completed = false;

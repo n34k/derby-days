@@ -4,7 +4,8 @@ import { prisma } from "../../../prisma";
 import { Cog6ToothIcon } from "@heroicons/react/24/solid";
 import EmailsTable from "../tables/EmailsTable";
 import DonationTable from "../tables/DonationTable";
-import getYear from "@/lib/getYear";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
+import { getTeamRaised, getUserRaised } from "@/lib/derbyStats";
 import AdPurchaseTable from "../tables/AdPurchaseTable";
 import AdsTable from "../tables/AdTable";
 import TshirtsTable from "../tables/TShirtTable";
@@ -12,16 +13,22 @@ import TshirtPurchasesTable from "../tables/TShirtPurchaseTable";
 import ScheduleEntriesTable from "../tables/ScheduleTable";
 
 const AdminPanel = async () => {
-    const year = getYear();
+    const year = await getCurrentDerbyYear();
+    const [userRaised, teamRaised] = await Promise.all([getUserRaised(year), getTeamRaised(year)]);
 
-    const users = await prisma.user.findMany({
-        orderBy: { globalRole: "asc" },
-        include: { team: true },
-    });
-    const teams = await prisma.team.findMany({
-        include: { headCoach: { select: { id: true, name: true } } },
-        orderBy: { name: "asc" },
-    });
+    const users = (
+        await prisma.user.findMany({
+            orderBy: [{ active: "desc" }, { globalRole: "asc" }],
+            include: { team: true },
+        })
+    ).map((u) => ({ ...u, moneyRaised: userRaised.get(u.id) ?? 0 }));
+    const teams = (
+        await prisma.team.findMany({
+            where: { year },
+            include: { headCoach: { select: { id: true, name: true } } },
+            orderBy: { name: "asc" },
+        })
+    ).map((t) => ({ ...t, moneyRaised: teamRaised.get(t.id) ?? 0 }));
 
     const ads = await prisma.ad.findMany({
         orderBy: { size: "desc" },
@@ -32,10 +39,12 @@ const AdminPanel = async () => {
     });
 
     const tshirtPurchases = await prisma.tshirtPurchase.findMany({
+        where: { year },
         orderBy: { createdAt: "desc" },
     });
 
     const adPurchases = await prisma.adPurchase.findMany({
+        where: { year },
         orderBy: { createdAt: "desc" },
     });
 
@@ -44,6 +53,7 @@ const AdminPanel = async () => {
     });
 
     const donations = await prisma.donation.findMany({
+        where: { year },
         orderBy: { createdAt: "desc" },
     });
 
@@ -52,7 +62,7 @@ const AdminPanel = async () => {
         select: { status: true },
     });
 
-    const schedule = await prisma.scheduleEntry.findMany();
+    const schedule = await prisma.scheduleEntry.findMany({ where: { year } });
 
     return (
         <div className="flex flex-col bg-primary p-5 rounded-lg border gap-5 w-[90vw] h-[70vh] overflow-scroll ">

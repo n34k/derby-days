@@ -10,7 +10,7 @@ const page = async () => {
     });
 
     const judges = await prisma.user.findMany({
-        where: { globalRole: "JUDGE" },
+        where: { globalRole: "JUDGE", active: true },
     });
 
     const year = getYear();

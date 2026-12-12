@@ -2,9 +2,11 @@ import React from "react";
 import { prisma } from "../../../prisma";
 import greekLetters from "@/lib/greekLetters";
 import Link from "next/link";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 
 const TeamsOverviewPage = async () => {
-    const teams = await prisma.team.findMany();
+    const year = await getCurrentDerbyYear();
+    const teams = await prisma.team.findMany({ where: { year } });
 
     return (
         <main className="flex flex-col md:flex-row h-dvh w-dvw overflow-hidden">

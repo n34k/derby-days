@@ -5,7 +5,7 @@ import { Tshirt } from "@/generated/prisma";
 import { productIdP } from "@/models/routeParamsTypes";
 
 export async function GET(_req: Request, { params }: { params: productIdP }) {
-    if (!isAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const p = await params;
     const { productId } = p;
@@ -27,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: productIdP }) {
 
 // PATCH /api/admin/tshirt/:productId  -> update tshirt (admin only)
 export async function PATCH(request: Request, { params }: { params: productIdP }) {
-    if (!isAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const p = await params;
     const { productId } = p;
@@ -59,7 +59,7 @@ export async function PATCH(request: Request, { params }: { params: productIdP }
 }
 
 export async function DELETE(_req: Request, { params }: { params: productIdP }) {
-    if (!isAdmin()) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const p = await params;
     const { productId } = p;

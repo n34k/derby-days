@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: idP }) {
 
             // Player must be draftable (not already assigned)
             const brother = await tx.user.findUnique({ where: { id: playerId } });
-            if (!brother || brother.globalRole !== "BROTHER" || brother.teamId) {
+            if (!brother || !brother.active || brother.globalRole !== "BROTHER" || brother.teamId) {
                 throw new Error("Player not available");
             }
 

@@ -7,8 +7,10 @@ import CloudOrNextImg from "../CloudOrNextImg";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 
+export type UserWithRaised = User & { moneyRaised: number };
+
 interface UserTableProps {
-    users: User[];
+    users: UserWithRaised[];
     draftStatus: DraftStatus | undefined;
 }
 
@@ -17,7 +19,10 @@ export const UsersTable = ({ users, draftStatus }: UserTableProps) => {
     const [expanded, setExpanded] = useState(false);
     const [editing, setEditing] = useState(false);
     const [editedUsers, setEditedUsers] = useState<Record<string, Partial<User>>>({});
-    const [usersState, setUsersState] = useState<User[]>(users);
+    const [usersState, setUsersState] = useState<UserWithRaised[]>(users);
+    const [showInactive, setShowInactive] = useState(false);
+    const visibleUsers = showInactive ? usersState : usersState.filter((u) => u.active);
+    const inactiveCount = usersState.filter((u) => !u.active).length;
     const deleteAllowed = !draftStatus || draftStatus === "NOT_CREATED";
     const hasUnsavedChanges = Object.keys(editedUsers).length > 0; // to make sure no one leaves with unsaved changes
     const [loading, setLoading] = useState(false);
@@ -63,7 +68,9 @@ export const UsersTable = ({ users, draftStatus }: UserTableProps) => {
                     continue;
                 }
                 await response.json();
-                setUsersState((prev) => prev.map((u) => (u.id === userId ? ({ ...u, ...updatedFields } as User) : u)));
+                setUsersState((prev) =>
+                    prev.map((u) => (u.id === userId ? ({ ...u, ...updatedFields } as UserWithRaised) : u))
+                );
             } catch (error) {
                 console.error(`Error updating user ${userId}:`, error);
             } finally {
@@ -145,6 +152,17 @@ export const UsersTable = ({ users, draftStatus }: UserTableProps) => {
                             <PencilIcon className="h-4 w-4" />
                         </button>
                     ))}
+                {expanded && (
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                            type="checkbox"
+                            className="checkbox checkbox-sm"
+                            checked={showInactive}
+                            onChange={(e) => setShowInactive(e.target.checked)}
+                        />
+                        Show inactive ({inactiveCount})
+                    </label>
+                )}
             </div>
 
             {/* No max-height wrapper; just render when expanded */}
@@ -161,16 +179,20 @@ export const UsersTable = ({ users, draftStatus }: UserTableProps) => {
                                     <th className="border px-2 py-1">Walkout Song</th>
                                     <th className="border px-2 py-1 w-[120px]">Role</th>
                                     <th className="border px-2 py-1 w-[55px]">Team</th>
+                                    <th className="border px-2 py-1 w-[65px]">Active</th>
                                     {editing && deleteAllowed && (
                                         <th className="border py-1 w-[55px] text-center">Delete</th>
                                     )}
                                 </tr>
                             </thead>
                             <tbody>
-                                {usersState.map((user) => {
+                                {visibleUsers.map((user) => {
                                     const isUserEdited = editedUsers[user.id];
                                     return (
-                                        <tr key={user.id}>
+                                        <tr
+                                            key={user.id}
+                                            className={user.active ? "" : "opacity-50"}
+                                        >
                                             <td className="border px-2 py-1 text-center">
                                                 {editing ? (
                                                     <input
@@ -249,6 +271,22 @@ export const UsersTable = ({ users, draftStatus }: UserTableProps) => {
 
                                             <td className="border px-2 py-1 text-center">
                                                 {user.teamId ? greekLetters(user.teamId) : "—"}
+                                            </td>
+
+                                            <td className="border px-2 py-1 text-center">
+                                                {editing && user.globalRole !== GlobalRole.ADMIN ? (
+                                                    <input
+                                                        type="checkbox"
+                                                        className="checkbox checkbox-sm"
+                                                        title="Inactive users keep their data but can't sign in"
+                                                        checked={isUserEdited?.active ?? user.active}
+                                                        onChange={(e) => handleChange(user.id, "active", e.target.checked)}
+                                                    />
+                                                ) : user.active ? (
+                                                    "Yes"
+                                                ) : (
+                                                    "No"
+                                                )}
                                             </td>
 
                                             {editing && deleteAllowed && (

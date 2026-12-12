@@ -37,7 +37,7 @@ export const TeamsTable = ({ teams, draftStatus }: TeamsTableProps) => {
 
     const hasUnsavedChanges = Object.keys(editedTeams).length > 0; // to make sure no one leaves with unsaved changes
 
-    const existingIds = teamState.map((t) => t.id); // ensure Team has slug
+    const existingIds = teamState.map((t) => t.code); // predefined team codes already added this year
 
     const toggleEditing = () => setEditing((e) => !e);
 

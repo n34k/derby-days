@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: idP }) {
     }
 
     const brotherCount = await prisma.user.count({
-        where: { globalRole: "BROTHER" },
+        where: { globalRole: "BROTHER", active: true },
     });
     const lastRoundPickCount = brotherCount % teams.length;
     const numPicksToRemove = teams.length - lastRoundPickCount;

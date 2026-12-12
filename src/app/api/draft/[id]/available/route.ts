@@ -6,6 +6,7 @@ export async function GET() {
         where: {
             globalRole: "BROTHER",
             teamId: null, //not yet drafted
+            active: true,
         },
         select: {
             id: true,

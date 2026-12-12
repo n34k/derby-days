@@ -28,9 +28,9 @@ model User {
   emailVerified DateTime?
   image         String?
   imagePublicId String?
-  moneyRaised   Float      @default(0)
   walkoutSong   String?    @default("")
   globalRole    GlobalRole @default(BROTHER)
+  active        Boolean    @default(true)
 
   accounts      Account[]
   sessions      Session[]
@@ -40,13 +40,13 @@ model User {
   team      Team?      @relation(fields: [teamId], references: [id])
   donations Donation[]
 
-  headCoachOf Team? @relation("HeadCoach")
+  headCoachOf Team[] @relation("HeadCoach")
 
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @default(now()) @updatedAt
   AdPurchase     AdPurchase[]
   TshirtPurchase TshirtPurchase[]
-  DraftPick      DraftPick?
+  DraftPick      DraftPick[]
 }
 
 model Account {
@@ -104,91 +104,113 @@ model Authenticator {
   @@id([userId, credentialID])
 }
 
+// id is the derby year, e.g. "2026"
 model DerbyStats {
-  id             String   @id
-  status         DerbyStatus @default(CREATED)
-  totalRaised    Float    @default(0)
-  finalStandings String[]
-  updatedAt      DateTime @updatedAt
+  id        String      @id
+  status    DerbyStatus @default(CREATED)
+  updatedAt DateTime    @updatedAt
+
+  teams           Team[]
+  donations       Donation[]
+  adPurchases     AdPurchase[]
+  tshirtPurchases TshirtPurchase[]
+  scheduleEntries ScheduleEntry[]
 }
 
 model BrotherEmails {
-  email     String   @id
-  createdAt DateTime @default(now())
+  email       String   @id
+  createdAt   DateTime @default(now())
   accountMade Boolean  @default(false)
 }
 
 model Team {
-  id   String @id @default(cuid())
-  name String
+  id    String     @id @default(cuid())
+  code  String // predefined team key, e.g. "dg"
+  name  String
+  year  String
+  derby DerbyStats @relation(fields: [year], references: [id])
 
-  headCoachId String? @unique
+  headCoachId String?
   headCoach   User?   @relation("HeadCoach", fields: [headCoachId], references: [id])
 
   derbyDarlingName     String?
   derbyDarlingImageUrl String?
   derbyDarlingPublicId String?
 
-  members User[]
-  theme       String?       
+  members     User[]
+  theme       String?
   donations   Donation[]
   draftPicks  DraftPick[]
   points      Int         @default(0)
   tshirtsSold Int         @default(0)
-  moneyRaised Float       @default(0)
 
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @default(now()) @updatedAt
   AdPurchase     AdPurchase[]
   TshirtPurchase TshirtPurchase[]
+
+  @@unique([code, year])
+  @@index([year])
 }
 
 model Donation {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   userId    String?
   teamId    String?
   email     String
   name      String
   note      String?
   amount    Float
-  stripeId  String?   @unique
-  createdAt DateTime @default(now())
+  stripeId  String?    @unique
+  createdAt DateTime   @default(now())
+  year      String
+  derby     DerbyStats @relation(fields: [year], references: [id])
 
   user User? @relation(fields: [userId], references: [id])
   team Team? @relation(fields: [teamId], references: [id])
+
+  @@index([year])
 }
 
 model AdPurchase {
-  id         String   @id @default(cuid())
+  id         String     @id @default(cuid())
   userId     String?
   teamId     String?
   email      String
   name       String
   note       String?
   size       AdSize
-  address     String?
+  address    String?
   amount     Float
-  stripeId   String?   @unique
-  createdAt  DateTime @default(now())
+  stripeId   String?    @unique
+  createdAt  DateTime   @default(now())
   adUrl      String?
   adPublicId String?
+  year       String
+  derby      DerbyStats @relation(fields: [year], references: [id])
 
   user User? @relation(fields: [userId], references: [id])
   team Team? @relation(fields: [teamId], references: [id])
+
+  @@index([year])
 }
 
 model TshirtPurchase {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   userId    String?
   teamId    String?
   email     String
   name      String?
   sizeQty   Json[]
-  stripeId  String   @unique
-  createdAt DateTime @default(now())
+  stripeId  String     @unique
+  createdAt DateTime   @default(now())
+  year      String
+  derby     DerbyStats @relation(fields: [year], references: [id])
 
   user User? @relation(fields: [userId], references: [id])
   team Team? @relation(fields: [teamId], references: [id])
+
+  @@index([year])
 }
 
 model Draft {
@@ -202,15 +224,15 @@ model Draft {
   updatedAt     DateTime    @updatedAt
   teamOrder     String[]
   deadlineAt    DateTime?
-  picksByTeam   String[]    //to easily calculate who is on the clock based on pick number
-  picks DraftPick[]
+  picksByTeam   String[] //to easily calculate who is on the clock based on pick number
+  picks         DraftPick[]
 }
 
 model DraftPick {
   id            String     @id @default(cuid())
   draftId       String
   teamId        String
-  userId        String  @unique
+  userId        String
   overallPickNo Int
   round         Int
   pickInRound   Int
@@ -219,7 +241,7 @@ model DraftPick {
 
   draft Draft @relation(fields: [draftId], references: [id])
   team  Team  @relation(fields: [teamId], references: [id])
-  user  User  @relation(fields: [userId], references: [id]) 
+  user  User  @relation(fields: [userId], references: [id])
 
   @@unique([draftId, userId]) // a brother once per draft
   @@unique([draftId, overallPickNo]) // one pick per overall slot
@@ -229,30 +251,34 @@ model DraftPick {
 }
 
 model Tshirt {
-  productId String @id
-  name      String
-  price     Int // in cents
-  priceId   String @unique // Stripe Price ID
+  productId         String @id
+  name              String
+  price             Int // in cents
+  priceId           String @unique // Stripe Price ID
   quantityAvailable Int?
 }
 
 model Ad {
-  productId    String @id
-  size     AdSize
-  price        Int // in cents
-  priceId      String @unique // Stripe Price ID
-  sizeInches         String // in inches "8.5 x 11"
+  productId         String @id
+  size              AdSize
+  price             Int // in cents
+  priceId           String @unique // Stripe Price ID
+  sizeInches        String // in inches "8.5 x 11"
   quantityAvailable Int?
 }
 
 model ScheduleEntry {
-  id        String   @id @default(cuid())
-  title     String
+  id          String     @id @default(cuid())
+  title       String
   description String?
-  startTime DateTime
-  location  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  startTime   DateTime
+  location    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  year        String
+  derby       DerbyStats @relation(fields: [year], references: [id])
+
+  @@index([year])
 }
 
 enum GlobalRole {

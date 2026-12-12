@@ -1,12 +1,13 @@
 import React from "react";
 import { prisma } from "../../../prisma";
-import getYear from "@/lib/getYear";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 import InfoCircle from "@/components/modals/InfoCircle";
 
 const page = async () => {
-    const year = getYear();
+    const year = await getCurrentDerbyYear();
 
     const entries = await prisma.scheduleEntry.findMany({
+        where: { year },
         orderBy: { startTime: "asc" },
     });
 

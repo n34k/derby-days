@@ -1,11 +1,11 @@
 import { isAdmin } from "@/lib/isAdmin";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../../prisma";
-import getYear from "@/lib/getYear";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 import { sendPurchaseEmail } from "@/lib/emailService";
 
 export async function POST(req: NextRequest) {
-    if (!isAdmin()) {
+    if (!(await isAdmin())) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
         referredByType, // "TEAM" | "USER"
         referredById, // id of team or user
     } = body ?? {};
-    const year = getYear();
+
     // Basic validation
     const amt = Number(amount);
     if (!name || !email) {
@@ -40,95 +40,35 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "referredById is required" }, { status: 400 });
     }
 
-    // TEAM referral: credit team only
-    if (referredByType === "TEAM") {
-        try {
-            await prisma.$transaction([
-                prisma.donation.create({
-                    data: {
-                        name,
-                        email,
-                        note,
-                        amount: amt,
-                        teamId: referredById,
-                    },
-                }),
-                prisma.team.update({
-                    where: { id: referredById },
-                    data: { moneyRaised: { increment: amt } },
-                }),
-                prisma.derbyStats.update({
-                    where: { id: year },
-                    data: { totalRaised: { increment: amount } },
-                }),
-            ]);
-            return NextResponse.json({ success: true });
-        } catch (error) {
-            console.error("Transaction (team donation) failed:", error);
-            return NextResponse.json({ error: "Transaction failed" }, { status: 500 });
-        }
-    }
+    const year = await getCurrentDerbyYear();
 
-    // USER referral: if the user has a team, credit both; else credit user only
-    try {
+    // TEAM referral credits the team. USER referral credits the user and their current team (if any).
+    // Money totals are derived from donation rows, so this is the only write needed.
+    let userId: string | null = null;
+    let teamId: string | null = null;
+    if (referredByType === "TEAM") {
+        teamId = referredById;
+    } else {
         const user = await prisma.user.findUnique({
             where: { id: referredById },
             select: { teamId: true },
         });
-
-        if (user?.teamId) {
-            // User WITH team → create donation (with userId + teamId) and credit both
-            await prisma.$transaction([
-                prisma.donation.create({
-                    data: {
-                        name,
-                        email,
-                        note,
-                        amount: amt,
-                        userId: referredById,
-                        teamId: user.teamId,
-                    },
-                }),
-                prisma.team.update({
-                    where: { id: user.teamId },
-                    data: { moneyRaised: { increment: amt } },
-                }),
-                prisma.user.update({
-                    where: { id: referredById },
-                    data: { moneyRaised: { increment: amt } },
-                }),
-                prisma.derbyStats.update({
-                    where: { id: year },
-                    data: { totalRaised: { increment: amount } },
-                }),
-            ]);
-            return NextResponse.json({ success: true });
+        if (!user) {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
         }
+        userId = referredById;
+        teamId = user.teamId;
+    }
 
-        // User WITHOUT team → create donation (with userId) and credit user only
-        await prisma.$transaction([
-            prisma.donation.create({
-                data: {
-                    name,
-                    email,
-                    note,
-                    amount: amt,
-                    userId: referredById,
-                },
-            }),
-            prisma.user.update({
-                where: { id: referredById },
-                data: { moneyRaised: { increment: amt } },
-            }),
-            prisma.derbyStats.update({
-                where: { id: year },
-                data: { totalRaised: { increment: amount } },
-            }),
-        ]);
-        sendPurchaseEmail({ to: email, name, category: "donation", amount });
-        return NextResponse.json({ success: true });
+    try {
+        await prisma.donation.create({
+            data: { name, email, note, amount: amt, year, userId, teamId },
+        });
     } catch (error) {
-        console.error("Transaction (user donation) failed:", error);
+        console.error("Creating donation failed:", error);
         return NextResponse.json({ error: "Transaction failed" }, { status: 500 });
     }
+
+    sendPurchaseEmail({ to: email, name, category: "donation", amount: amt });
+    return NextResponse.json({ success: true });
 }

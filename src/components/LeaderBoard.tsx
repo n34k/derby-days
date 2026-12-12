@@ -19,6 +19,7 @@ import SortBy from "./SortBy";
 type LeaderBoardProps = {
     metric: LeaderboardMetric;
     data: LeaderBoardRow[];
+    showWeekFilter?: boolean; // hide "Week" for past years
 };
 
 const MetricIcons: Record<LeaderboardMetric, JSX.Element> = {
@@ -31,7 +32,7 @@ const MetricIcons: Record<LeaderboardMetric, JSX.Element> = {
     ),
 };
 
-function LeaderBoard({ metric, data }: LeaderBoardProps) {
+function LeaderBoard({ metric, data, showWeekFilter = true }: LeaderBoardProps) {
     const [moneyRaisedFilter, changeRaisedMoneyFilter] =
         useState<MoneyRaisedOption>("Overall");
 
@@ -66,7 +67,7 @@ function LeaderBoard({ metric, data }: LeaderBoardProps) {
 
                 <div className="flex justify-center mt-3">
                     <div className="w-1/2">
-                        {metric === "moneyRaised" && (
+                        {metric === "moneyRaised" && showWeekFilter && (
                             <SortBy
                                 options={MoneyRaisedOptions}
                                 handleChange={moneySortChange}

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { headers } from "next/headers";
 import { sendAdminPurchaseEmail, sendPurchaseEmail } from "@/lib/emailService";
-import getYear from "@/lib/getYear";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 import { $Enums } from "@/generated/prisma";
 import { ShirtCart } from "@/app/checkout/shirt/page";
 
@@ -15,7 +15,6 @@ const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET!;
 
 export async function POST(req: Request) {
     console.log("IN POST REQ", req);
-    const year = getYear();
     const rawBody = await req.text();
     const headersList = await headers();
     const signature = headersList.get("stripe-signature");
@@ -55,6 +54,27 @@ export async function POST(req: Request) {
         const userData = JSON.parse(session.metadata?.userData) || null;
 
         try {
+            const year = await getCurrentDerbyYear();
+
+            // Work out who gets credit. Money totals are derived from these transactions,
+            // so the team/user stored here is what counts toward standings.
+            // - referred by a user: credit the user, and their current team if they have one
+            // - referred by a team: credit the team, and the logged-in buyer (if any)
+            let creditUserId: string | null = null;
+            let creditTeamId: string | null = teamId;
+            if (referredById) {
+                const referrer = await prisma.user.findUnique({
+                    where: { id: referredById },
+                    select: { id: true, teamId: true },
+                });
+                if (referrer) {
+                    creditUserId = referrer.id;
+                    creditTeamId = referrer.teamId ?? teamId;
+                }
+            } else if (teamId && userData?.id) {
+                creditUserId = userData.id;
+            }
+
             if (category === "donation") {
                 await prisma.donation.create({
                     data: {
@@ -62,9 +82,10 @@ export async function POST(req: Request) {
                         name,
                         note,
                         amount,
+                        year,
                         stripeId: session.id,
-                        team: teamId ? { connect: { id: teamId } } : undefined,
-                        user: referredById ? { connect: { id: referredById } } : undefined,
+                        teamId: creditTeamId,
+                        userId: creditUserId,
                     },
                 });
             } else if (category === "ad") {
@@ -93,9 +114,10 @@ export async function POST(req: Request) {
                         size,
                         address,
                         amount,
+                        year,
                         stripeId: session.id,
-                        team: teamId ? { connect: { id: teamId } } : undefined,
-                        user: referredById ? { connect: { id: referredById } } : undefined,
+                        teamId: creditTeamId,
+                        userId: creditUserId,
                     },
                 });
             } else if (category === "shirt") {
@@ -114,7 +136,8 @@ export async function POST(req: Request) {
                     data: {
                         email,
                         name,
-                        team: teamId ? { connect: { id: teamId } } : undefined,
+                        year,
+                        teamId,
                         stripeId: session.id,
                         sizeQty: parsedItems,
                     },
@@ -127,56 +150,9 @@ export async function POST(req: Request) {
                         data: { tshirtsSold: { increment: totalQty } },
                     });
                 }
-                //TODO: raise the total money raised for derby and team by our profit from tshirt, or i could make
-                //amount in metadata be the profit from tshirt
+                // Shirt purchases don't count toward money raised.
             }
-
-            // Update logic for user and team money raised but not with shirt purchase
-
-            if (category !== "shirt") {
-                if (referredById) {
-                    const user = await prisma.user.findUnique({
-                        where: { id: referredById },
-                        include: { team: true },
-                    });
-
-                    if (user) {
-                        await prisma.user.update({
-                            where: { id: user.id },
-                            data: { moneyRaised: { increment: amount } },
-                        });
-
-                        if (user.teamId) {
-                            await prisma.team.update({
-                                where: { id: user.teamId },
-                                data: { moneyRaised: { increment: amount } },
-                            });
-                        }
-                    }
-                    // if on checkout they chose reffered by team
-                } else if (teamId) {
-                    // if a user donates directly to a team, see if they are logged in
-                    // and increment their moneyRaised as well
-                    console.log("USER DATA IN STRIPE WEBHOOK:", userData);
-                    if (userData) {
-                        await prisma.user.update({
-                            where: { id: userData.id },
-                            data: { moneyRaised: { increment: amount } },
-                        });
-                    }
-
-                    await prisma.team.update({
-                        where: { id: teamId },
-                        data: { moneyRaised: { increment: amount } },
-                    });
-                }
-
-                //Update total money raised
-                await prisma.derbyStats.update({
-                    where: { id: year },
-                    data: { totalRaised: { increment: amount } },
-                });
-            }
+            // Money raised (derby, team, user) is derived from donation/ad rows; nothing else to update.
         } catch (err) {
             console.error("Donation processing error:", err);
             return new NextResponse("Failed to process donation", {

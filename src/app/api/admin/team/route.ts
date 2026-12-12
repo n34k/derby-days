@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../../prisma";
 import { PREDEFINED_TEAMS } from "@/lib/predefinedTeams";
 import { isAdmin } from "@/lib/isAdmin";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 // import { isAdmin } from "@/lib/isAdmin";
 
 export async function POST(req: NextRequest) {
@@ -20,7 +21,10 @@ export async function POST(req: NextRequest) {
     if (!entry)
         return NextResponse.json({ error: "Invalid team id" }, { status: 400 });
 
-    const existing = await prisma.team.findUnique({ where: { id } });
+    // `id` from the client is the predefined team code (e.g. "dg").
+    // Teams are per-year, so the stored id is "<code>-<year>".
+    const year = await getCurrentDerbyYear();
+    const existing = await prisma.team.findUnique({ where: { code_year: { code: id, year } } });
     if (existing)
         return NextResponse.json(
             { error: "Team already exists" },
@@ -29,9 +33,10 @@ export async function POST(req: NextRequest) {
 
     const team = await prisma.team.create({
         data: {
-            id,
+            id: `${id}-${year}`,
+            code: id,
+            year,
             name: entry.name,
-            // add any defaults: points: 0, moneyRaised: 0, etc.
         },
     });
 

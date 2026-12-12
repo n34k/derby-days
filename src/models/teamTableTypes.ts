@@ -4,7 +4,9 @@ export type CoachOption = { id: string; name: string };
 
 export type TeamWithCoach = Prisma.TeamGetPayload<{
     include: { headCoach: { select: { id: true; name: true } } };
-}>;
+}> & {
+    moneyRaised: number; // derived from donations + ad purchases for the team's year
+};
 
 export type EditedTeam = Partial<
     Pick<
@@ -17,6 +19,5 @@ export type EditedTeam = Partial<
         | "points"
         | "theme"
         | "tshirtsSold"
-        | "moneyRaised"
     >
 >;

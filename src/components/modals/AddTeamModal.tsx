@@ -8,7 +8,7 @@ import { CheckIcon, XMarkIcon } from "@heroicons/react/24/outline";
 type Props = {
     isOpen: boolean;
     onClose: () => void;
-    existingIds: string[]; // ids already in DB
+    existingIds: string[]; // team codes already added this year
 };
 
 export default function AddTeamModal({ isOpen, onClose, existingIds }: Props) {

@@ -4,15 +4,15 @@ import { prisma } from "../../prisma";
 import { HeartIcon } from "@heroicons/react/24/solid";
 import Link from "next/link";
 import { formatUSD } from "@/lib/formatUSD";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
+import { getTotalRaised } from "@/lib/derbyStats";
 
 const TotalRaisedDisplay = async () => {
-    const stats = await prisma.derbyStats.findFirst({
-        select: { totalRaised: true },
-    });
+    const year = await getCurrentDerbyYear();
+    const derby = await prisma.derbyStats.findUnique({ where: { id: year }, select: { id: true } });
+    if (!derby) return null;
 
-    if (!stats) return null;
-
-    const pretty = formatUSD(stats.totalRaised);
+    const pretty = formatUSD(await getTotalRaised(year));
 
     return (
         <section className="relative w-full">

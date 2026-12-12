@@ -1,32 +1,49 @@
 "use client";
-import { DerbyStats } from "@/generated/prisma";
+import { DerbyStats, GlobalRole } from "@/generated/prisma";
 import getYear from "@/lib/getYear";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 interface AdminDerbyButtonsProps {
     derby: DerbyStats | null;
-    users: { id: string; name: string | null }[];
+    users: { id: string; name: string | null; email: string; globalRole: GlobalRole }[];
 }
-//test push
 export default function AdminDerbyButtons({ derby, users }: AdminDerbyButtonsProps) {
     const router = useRouter();
     const year = getYear();
 
     const [loading, setLoading] = useState(false);
     const [selectedUserId, setSelectedUserId] = useState<string>("");
+    const [inactiveIds, setInactiveIds] = useState<Set<string>>(new Set());
+
+    const toggleInactive = (id: string) => {
+        setInactiveIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
 
     const createDerbyDays = async () => {
+        const n = inactiveIds.size;
         const confirmed = window.confirm(
-            `Are you sure you want to create Derby Days for ${year}? This will delete all ads, tshirst purshases, donations, teams, judge accounts, and reset user stats from last Derby Days. This action cannot be undone.`
+            `Create Derby Days for ${year}?\n\nPast teams, donations, ads, shirt purchases and standings are kept. ` +
+                `Everyone's team is cleared and head coaches go back to coach.` +
+                (n > 0 ? `\n\n${n} user${n === 1 ? "" : "s"} will be marked inactive and won't be able to sign in.` : "")
         );
         if (!confirmed) return;
         setLoading(true);
-        await fetch("/api/admin/derby/create", {
+        const res = await fetch("/api/admin/derby/create", {
             method: "POST",
-            body: JSON.stringify({ year }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ inactiveUserIds: [...inactiveIds] }),
             credentials: "include",
         });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            alert(`Failed to create Derby Days: ${err.error || "Unknown error"}`);
+        }
 
         router.refresh();
         setLoading(false);
@@ -83,7 +100,39 @@ export default function AdminDerbyButtons({ derby, users }: AdminDerbyButtonsPro
         <div className="flex justify-center items-center bg-primary border rounded-2xl p-5 w-[90vw] flex-col gap-4">
             {!derby && (
                 <>
+                    <div className="w-[75vw] flex flex-col gap-3 bg-base-100 rounded-xl border p-4">
+                        <div>
+                            <h3 className="font-semibold text-lg">Mark users inactive for {year}</h3>
+                            <p className="text-sm text-base-content/70">
+                                Inactive users keep their history but can&apos;t sign in, aren&apos;t draftable, and
+                                don&apos;t show in standings. You can reactivate them from the Users table.
+                            </p>
+                        </div>
+                        <div className="max-h-[300px] overflow-y-auto border rounded-lg divide-y">
+                            {users.map((u) => (
+                                <label
+                                    key={u.id}
+                                    className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-base-200"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        className="checkbox checkbox-sm"
+                                        checked={inactiveIds.has(u.id)}
+                                        onChange={() => toggleInactive(u.id)}
+                                    />
+                                    <span className="font-medium">{u.name ?? "—"}</span>
+                                    <span className="text-sm text-base-content/60 truncate">{u.email}</span>
+                                    <span className="ml-auto text-xs badge badge-outline">{u.globalRole}</span>
+                                </label>
+                            ))}
+                        </div>
+                        <p className="text-sm">
+                            {inactiveIds.size} of {users.length} selected
+                        </p>
+                    </div>
+
                     <button
+                        disabled={loading}
                         className="text-4xl font-bold bg-base-100 rounded-xl border w-[75vw] h-[100px] transition duration-300 transform hover:scale-110 hover:bg-secondary hover:bg-opacity-10"
                         onClick={createDerbyDays}
                     >

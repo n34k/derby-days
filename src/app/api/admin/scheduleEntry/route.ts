@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "../../../../../prisma";
 import { isAdmin } from "@/lib/isAdmin";
+import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 
 export async function GET() {
+    const year = await getCurrentDerbyYear();
     const entries = await prisma.scheduleEntry.findMany({
+        where: { year },
         orderBy: { startTime: "asc" },
     });
 
@@ -33,8 +36,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Missing or invalid startTime" }, { status: 400 });
     }
 
+    const year = await getCurrentDerbyYear();
     const entry = await prisma.scheduleEntry.create({
-        data: { title, description, location, startTime },
+        data: { title, description, location, startTime, year },
     });
 
     return NextResponse.json({ entry });

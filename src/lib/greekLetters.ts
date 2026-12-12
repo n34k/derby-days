@@ -8,5 +8,7 @@ export default function greekLetters(id: string): string {
         dz: "ΔΖ",
         sc: "ΣΧ",
     };
-    return replacements[id] ?? id;
+    // team ids are "<code>" (legacy) or "<code>-<year>"
+    const code = id.split("-")[0];
+    return replacements[code] ?? id;
 }
