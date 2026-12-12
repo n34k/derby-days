@@ -6,6 +6,7 @@ import { getEventStandings, getTeamStandings, getTotalRaised } from "@/lib/derby
 import EventResultsList from "@/components/EventResultsList";
 import { formatUSD } from "@/lib/formatUSD";
 import YearSelect from "@/components/YearSelect";
+import FinalRecap from "@/components/FinalRecap";
 
 type StandingsPageProps = {
     searchParams: Promise<{ year?: string }>;
@@ -127,6 +128,12 @@ const StandingsPage = async ({ searchParams }: StandingsPageProps) => {
                             ))}
                         </ul>
                     </section>
+                )}
+                {isComplete && (
+                    <FinalRecap
+                        year={year}
+                        teamOrder={standings.map((t) => t.id)}
+                    />
                 )}
             </div>
         </main>

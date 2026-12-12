@@ -48,6 +48,8 @@ model User {
   TshirtPurchase TshirtPurchase[]
   DraftPick      DraftPick[]
   ownedDerbies   DerbyEvent[] @relation("OwnedDerbies")
+  derbyDaddyOf   DerbyStats[] @relation("DerbyDaddyOf")
+  judgedDerbies  DerbyStats[] @relation("DerbyJudges")
 }
 
 model Account {
@@ -116,6 +118,11 @@ model DerbyStats {
   adPurchases     AdPurchase[]
   tshirtPurchases TshirtPurchase[]
   events          DerbyEvent[]
+
+  // Saved when the year is ended: who judged and who was Derby Daddy that year
+  derbyDaddyId String?
+  derbyDaddy   User?   @relation("DerbyDaddyOf", fields: [derbyDaddyId], references: [id])
+  judges       User[]  @relation("DerbyJudges")
 }
 
 model BrotherEmails {
