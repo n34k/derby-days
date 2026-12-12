@@ -2,12 +2,13 @@ import React from "react";
 import { prisma } from "../../../prisma";
 import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
 import InfoCircle from "@/components/modals/InfoCircle";
+import { describePoints } from "@/lib/derbyEvents";
 
 const page = async () => {
     const year = await getCurrentDerbyYear();
 
-    const entries = await prisma.scheduleEntry.findMany({
-        where: { year },
+    const entries = await prisma.derbyEvent.findMany({
+        where: { year, showOnSchedule: true, startTime: { not: null } },
         orderBy: { startTime: "asc" },
     });
 
@@ -32,7 +33,7 @@ const page = async () => {
                                     <h3 className="text-2xl font-bold text-base-content">{entry.title}</h3>
 
                                     <p className="text-info-content text-lg">
-                                        {new Date(entry.startTime).toLocaleString(undefined, {
+                                        {new Date(entry.startTime!).toLocaleString(undefined, {
                                             timeZone: "America/Los_Angeles",
                                             month: "short",
                                             day: "numeric",
@@ -47,6 +48,12 @@ const page = async () => {
                                 {entry.description && (
                                     <p className="text-base-content mt-2 text-center whitespace-pre-line">
                                         {entry.description}
+                                    </p>
+                                )}
+
+                                {describePoints(entry) && (
+                                    <p className="mt-2 pt-2 border-t border-base-content/20 text-center text-secondary font-semibold">
+                                        {describePoints(entry)}
                                     </p>
                                 )}
                             </li>

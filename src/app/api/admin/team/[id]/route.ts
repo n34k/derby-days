@@ -94,7 +94,6 @@ export async function PATCH(req: NextRequest) {
             // 2) Apply other team field updates (omit undefined)
             const updatable: Record<string, unknown> = {
                 name: data.name,
-                points: data.points,
                 tshirtsSold: data.tshirtsSold,
                 derbyDarlingName: data.derbyDarlingName,
                 derbyDarlingImageUrl: data.derbyDarlingImageUrl,

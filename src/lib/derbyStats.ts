@@ -67,22 +67,35 @@ export type TeamStanding = {
     moneyRaised: { overall: number; week: number };
 };
 
+/** Points per team for a year: the sum of that team's point awards. */
+export async function getTeamPoints(year: string): Promise<Map<string, number>> {
+    const rows = await prisma.pointAward.groupBy({
+        by: ["teamId"],
+        where: { team: { year } },
+        _sum: { points: true },
+    });
+    return new Map(rows.map((r) => [r.teamId, r._sum.points ?? 0]));
+}
+
 /** All teams for a year with points, shirts sold, and money raised (overall + this week). */
 export async function getTeamStandings(year: string): Promise<TeamStanding[]> {
-    const [teams, overall, week] = await Promise.all([
+    const [teams, points, overall, week] = await Promise.all([
         prisma.team.findMany({
             where: { year },
-            select: { id: true, name: true, points: true, tshirtsSold: true },
-            orderBy: { points: "desc" },
+            select: { id: true, name: true, tshirtsSold: true },
         }),
+        getTeamPoints(year),
         sumByTeam(year),
         sumByTeam(year, getStartOfWeekInTZ()),
     ]);
 
-    return teams.map((t) => ({
-        ...t,
-        moneyRaised: { overall: overall.get(t.id) ?? 0, week: week.get(t.id) ?? 0 },
-    }));
+    return teams
+        .map((t) => ({
+            ...t,
+            points: points.get(t.id) ?? 0,
+            moneyRaised: { overall: overall.get(t.id) ?? 0, week: week.get(t.id) ?? 0 },
+        }))
+        .sort((a, b) => b.points - a.points);
 }
 
 /** Money raised per user for a year. */
@@ -99,3 +112,17 @@ export async function getUserRaised(year: string): Promise<Map<string, number>> 
     }
     return map;
 }
+
+/** Scored events for a year with their awards (team name included), newest results last. */
+export async function getEventStandings(year: string) {
+    return prisma.derbyEvent.findMany({
+        where: { year, kind: { not: "NONE" } },
+        include: {
+            awards: { include: { team: { select: { id: true, name: true } } } },
+            owner: { select: { name: true } },
+        },
+        orderBy: [{ startTime: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    });
+}
+
+export type EventStanding = Awaited<ReturnType<typeof getEventStandings>>[number];

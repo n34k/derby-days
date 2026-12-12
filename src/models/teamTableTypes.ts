@@ -6,6 +6,7 @@ export type TeamWithCoach = Prisma.TeamGetPayload<{
     include: { headCoach: { select: { id: true; name: true } } };
 }> & {
     moneyRaised: number; // derived from donations + ad purchases for the team's year
+    points: number; // sum of the team's point awards
 };
 
 export type EditedTeam = Partial<
@@ -16,7 +17,6 @@ export type EditedTeam = Partial<
         | "derbyDarlingName"
         | "derbyDarlingImageUrl"
         | "derbyDarlingPublicId"
-        | "points"
         | "theme"
         | "tshirtsSold"
     >

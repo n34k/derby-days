@@ -47,6 +47,7 @@ model User {
   AdPurchase     AdPurchase[]
   TshirtPurchase TshirtPurchase[]
   DraftPick      DraftPick[]
+  ownedDerbies   DerbyEvent[] @relation("OwnedDerbies")
 }
 
 model Account {
@@ -114,7 +115,7 @@ model DerbyStats {
   donations       Donation[]
   adPurchases     AdPurchase[]
   tshirtPurchases TshirtPurchase[]
-  scheduleEntries ScheduleEntry[]
+  events          DerbyEvent[]
 }
 
 model BrotherEmails {
@@ -141,7 +142,7 @@ model Team {
   theme       String?
   donations   Donation[]
   draftPicks  DraftPick[]
-  points      Int         @default(0)
+  pointAwards PointAward[]
   tshirtsSold Int         @default(0)
 
   createdAt      DateTime         @default(now())
@@ -267,18 +268,49 @@ model Ad {
   quantityAvailable Int?
 }
 
-model ScheduleEntry {
-  id          String     @id @default(cuid())
-  title       String
-  description String?
-  startTime   DateTime
-  location    String?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  year        String
-  derby       DerbyStats @relation(fields: [year], references: [id])
+// A schedule item and/or a points source. Points live in PointAward rows.
+model DerbyEvent {
+  id              String     @id @default(cuid())
+  year            String
+  derby           DerbyStats @relation(fields: [year], references: [id])
+  kind            EventKind  @default(NONE)
+  title           String
+  description     String?
+  showOnSchedule  Boolean    @default(false)
+  startTime       DateTime?
+  location        String?
+  placementPoints Int[] // PLACEMENT only: [1st, 2nd, 3rd, ...]
+  derbyPoints     Int? // DERBY only
+  ownerId         String? // DERBY only: the judge / Derby Daddy whose derby it is
+  owner           User?      @relation("OwnedDerbies", fields: [ownerId], references: [id])
+  awards          PointAward[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   @@index([year])
+}
+
+// One point transaction for one team from one event.
+model PointAward {
+  id        String     @id @default(cuid())
+  eventId   String
+  event     DerbyEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamId    String
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  placement Int? // PLACEMENT only; ties allowed
+  points    Int
+  note      String?
+  createdAt DateTime   @default(now())
+
+  @@unique([eventId, teamId])
+  @@index([teamId])
+}
+
+enum EventKind {
+  NONE
+  PLACEMENT
+  AWARD
+  DERBY
 }
 
 enum GlobalRole {

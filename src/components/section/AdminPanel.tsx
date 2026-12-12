@@ -5,16 +5,20 @@ import { Cog6ToothIcon } from "@heroicons/react/24/solid";
 import EmailsTable from "../tables/EmailsTable";
 import DonationTable from "../tables/DonationTable";
 import { getCurrentDerbyYear } from "@/lib/getCurrentYear";
-import { getTeamRaised, getUserRaised } from "@/lib/derbyStats";
+import { getTeamPoints, getTeamRaised, getUserRaised } from "@/lib/derbyStats";
 import AdPurchaseTable from "../tables/AdPurchaseTable";
 import AdsTable from "../tables/AdTable";
 import TshirtsTable from "../tables/TShirtTable";
 import TshirtPurchasesTable from "../tables/TShirtPurchaseTable";
-import ScheduleEntriesTable from "../tables/ScheduleTable";
+import EventsTable from "../tables/EventsTable";
 
 const AdminPanel = async () => {
     const year = await getCurrentDerbyYear();
-    const [userRaised, teamRaised] = await Promise.all([getUserRaised(year), getTeamRaised(year)]);
+    const [userRaised, teamRaised, teamPoints] = await Promise.all([
+        getUserRaised(year),
+        getTeamRaised(year),
+        getTeamPoints(year),
+    ]);
 
     const users = (
         await prisma.user.findMany({
@@ -28,7 +32,7 @@ const AdminPanel = async () => {
             include: { headCoach: { select: { id: true, name: true } } },
             orderBy: { name: "asc" },
         })
-    ).map((t) => ({ ...t, moneyRaised: teamRaised.get(t.id) ?? 0 }));
+    ).map((t) => ({ ...t, moneyRaised: teamRaised.get(t.id) ?? 0, points: teamPoints.get(t.id) ?? 0 }));
 
     const ads = await prisma.ad.findMany({
         orderBy: { size: "desc" },
@@ -62,7 +66,12 @@ const AdminPanel = async () => {
         select: { status: true },
     });
 
-    const schedule = await prisma.scheduleEntry.findMany({ where: { year } });
+    const events = await prisma.derbyEvent.findMany({ where: { year }, include: { awards: true } });
+
+    // Who can own a derby: active judges and the Derby Daddy (admin)
+    const derbyOwners = users
+        .filter((u) => u.active && (u.globalRole === "JUDGE" || u.globalRole === "ADMIN"))
+        .map(({ id, name, email, globalRole }) => ({ id, name, email, globalRole }));
 
     return (
         <div className="flex flex-col bg-primary p-5 rounded-lg border gap-5 w-[90vw] h-[70vh] overflow-scroll ">
@@ -98,7 +107,11 @@ const AdminPanel = async () => {
                     tshirts={tshirts}
                     draftStatus={draft?.status}
                 />
-                <ScheduleEntriesTable entries={schedule} />
+                <EventsTable
+                    events={events}
+                    teams={teams.map(({ id, name }) => ({ id, name }))}
+                    owners={derbyOwners}
+                />
                 <EmailsTable emails={emails} />
             </div>
         </div>

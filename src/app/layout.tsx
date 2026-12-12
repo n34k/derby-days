@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         where: { id: getYear() },
     });
 
-    const schedule = await prisma.scheduleEntry.findFirst({ where: { year: currentYear } });
+    const schedule = await prisma.derbyEvent.findFirst({ where: { year: currentYear, showOnSchedule: true } });
 
     const scheduleMade = schedule ? true : false;
 

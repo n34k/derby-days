@@ -332,25 +332,8 @@ export const TeamsTable = ({ teams, draftStatus }: TeamsTableProps) => {
                                             ${(team.moneyRaised ?? 0).toFixed(2)}
                                         </td>
 
-                                        {/* Points */}
-                                        <td className="border px-2 py-1 text-center">
-                                            {editing ? (
-                                                <input
-                                                    type="number"
-                                                    className="w-full max-w-[80px] text-center"
-                                                    value={isEdited?.points ?? team.points ?? 0}
-                                                    onChange={(e) =>
-                                                        handleChange(
-                                                            team.id,
-                                                            "points",
-                                                            parseInt(e.target.value || "0", 10),
-                                                        )
-                                                    }
-                                                />
-                                            ) : (
-                                                (team.points ?? "—")
-                                            )}
-                                        </td>
+                                        {/* Points (sum of point awards; managed in Events) */}
+                                        <td className="border px-2 py-1 text-center">{team.points ?? 0}</td>
 
                                         {/* Head Coach (dropdown) */}
                                         <td className="border px-2 py-1 text-center">

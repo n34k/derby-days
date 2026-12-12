@@ -2,7 +2,8 @@ import LeaderBoard from "@/components/LeaderBoard";
 import React from "react";
 import { ChartBarIcon } from "@heroicons/react/24/solid";
 import { prisma } from "../../../prisma";
-import { getTeamStandings, getTotalRaised } from "@/lib/derbyStats";
+import { getEventStandings, getTeamStandings, getTotalRaised } from "@/lib/derbyStats";
+import EventResultsList from "@/components/EventResultsList";
 import { formatUSD } from "@/lib/formatUSD";
 import YearSelect from "@/components/YearSelect";
 
@@ -32,7 +33,15 @@ const StandingsPage = async ({ searchParams }: StandingsPageProps) => {
     const isCurrent = year === currentYear;
     const isComplete = derbies.find((d) => d.id === year)?.status === "COMPLETE";
 
-    const [standings, totalRaised] = await Promise.all([getTeamStandings(year), getTotalRaised(year)]);
+    const [standings, totalRaised, events] = await Promise.all([
+        getTeamStandings(year),
+        getTotalRaised(year),
+        getEventStandings(year),
+    ]);
+
+    // Derbies get their own section; everything else is an event result
+    const judgeDerbies = events.filter((e) => e.kind === "DERBY");
+    const scoredEvents = events.filter((e) => e.kind !== "DERBY");
 
     const heading = isComplete ? `${year} Final Standings` : isCurrent ? "Live Standings" : `${year} Standings`;
 
@@ -69,6 +78,56 @@ const StandingsPage = async ({ searchParams }: StandingsPageProps) => {
                         data={standings}
                     />
                 </div>
+                {scoredEvents.length > 0 && (
+                    <section className="flex flex-col items-center gap-8 w-[90vw]">
+                        <h2 className="text-4xl md:text-6xl font-bold text-secondary">EVENT RESULTS</h2>
+                        <ul className="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {scoredEvents.map((event) => (
+                                <li
+                                    key={event.id}
+                                    className="bg-primary rounded-lg border border-base-content/20 p-4 flex flex-col gap-3"
+                                >
+                                    <h3 className="text-2xl font-bold text-center">{event.title}</h3>
+                                    <EventResultsList awards={event.awards} />
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+                {judgeDerbies.length > 0 && (
+                    <section className="flex flex-col items-center gap-8 w-[90vw]">
+                        <h2 className="text-4xl md:text-6xl font-bold text-secondary">DERBIES</h2>
+                        <ul className="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {judgeDerbies.map((derby) => (
+                                <li
+                                    key={derby.id}
+                                    className="bg-primary rounded-lg border border-base-content/20 p-4 flex flex-col gap-3"
+                                >
+                                    <div className="text-center">
+                                        <h3 className="text-2xl font-bold">{derby.title}</h3>
+                                        {derby.description && (
+                                            <p className="text-base-content/80 whitespace-pre-line">
+                                                {derby.description}
+                                            </p>
+                                        )}
+                                    </div>
+                                    {derby.awards.length > 0 ? (
+                                        <EventResultsList awards={derby.awards} />
+                                    ) : (
+                                        <div className="flex-1 flex flex-col items-center justify-center gap-1 text-center">
+                                            <span className="text-4xl font-bold text-base-content/70">
+                                                Up for grabs
+                                            </span>
+                                            <span className="text-2xl font-semibold text-base-content/70">
+                                                {derby.derbyPoints ?? 0} pts
+                                            </span>
+                                        </div>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
             </div>
         </main>
     );
